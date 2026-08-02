@@ -64,6 +64,12 @@ def request_purchase_approval(product_id: str, product_name: str, justification:
 def execute_purchase(product_id: str, justification: str) -> dict:
     """承認済みの DROPZERO 商品を購入する。
 
+    既知の制約: APPROVED になった判断は、このツールが実際に呼ばれて初めて
+    CockroachDBに記憶される。モデルがAPPROVED後にこのツールを呼び忘れた場合、
+    「承認されたが購入は実行されなかった」という判断はどこにも記録されない
+    (record_purchase_approval側は非APPROVEDの場合のみ記憶する設計のため)。
+    塞ぐには、承認確定時点で決定論的に購入まで進める構造への変更が要る。
+
     Args:
         product_id: check_drop_status で得た id。
         justification: request_purchase_approval で使ったのと同じ理由をそのまま渡す
