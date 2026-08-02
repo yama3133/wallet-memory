@@ -1,0 +1,30 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  wallet-memory の承認ゲート用DynamoDBテーブル。PENDING状態の短命なポーリング用途のみで、
+  確定後の記録はCockroachDBのdecisionsテーブルに書く(このテーブルはあくまで一時的な承認待ち保管)。
+  wallet-agent本体のテーブル(wallet_agent_approvals等)とは分離し、混在させない。
+
+Parameters:
+  TableName:
+    Type: String
+    Default: wallet_memory_approvals
+
+Resources:
+  ApprovalsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Ref TableName
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: approval_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: approval_id
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+Outputs:
+  ApprovalsTableName:
+    Value: !Ref ApprovalsTable
