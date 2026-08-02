@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "cockroachdb-cloud": {
+      "type": "http",
+      "url": "https://cockroachlabs.cloud/mcp",
+      "headers": {
+        "mcp-cluster-id": "280bd62b-2027-4c0c-93e2-18b68a2e7b2e"
+      }
+    }
+  }
+}
