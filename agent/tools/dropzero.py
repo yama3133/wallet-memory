@@ -35,16 +35,24 @@ def request_drop_purchase_approval(
     product_id: str,
     product_name: str,
     justification: str,
+    user_ref: str = "wallet-memory",
 ) -> dict:
-    """限定ドロップの購入をユーザーに承認してもらう。承認カードを発行して結果を待つ。
+    """限定ドロップの購入をユーザーに承認してもらい、APPROVEDならそのまま購入まで実行する。
+
+    承認と購入実行を1つの関数内で完結させている(エージェント=LLMの次のツール呼び出しを
+    挟まない)。理由: 「承認はされたが、続きのツール呼び出しをLLMが忘れて購入も記憶も
+    発生しない」という穴を構造的に塞ぐため。承認が確定した時点(APPROVED/REJECTED/EXPIRED
+    いずれも)で、この関数を抜ける前に必ずCockroachDBへ判断を記録する。
 
     Args:
         product_id: get_drop_status で得た id。
         product_name: 商品名(ユーザーへの表示用)。
         justification: なぜ今買うべきかの短い説明(在庫状況など)。
+        user_ref: 購入者識別子(デモ用の任意文字列)。
 
     Returns:
-        decision フィールドを含む承認結果(APPROVED / REJECTED / EXPIRED)。
+        承認結果(status: APPROVED / REJECTED / EXPIRED)。APPROVEDの場合はさらに
+        purchase キーに購入結果(status: confirmed / sold_out / error)を含む。
     """
     from . import approvals
 
@@ -77,41 +85,31 @@ def request_drop_purchase_approval(
             outcome=final["status"].lower(),
             justification=justification,
         )
-    return final
+        return final
+
+    purchase_result = _purchase(product_id, user_ref)
+    memory.record_decision(
+        product_id=product_id,
+        order_id=purchase_result.get("orderId"),
+        outcome=purchase_result.get("status", "error"),
+        justification=justification,
+    )
+    return {**final, "purchase": purchase_result}
 
 
-def execute_drop_purchase(
-    product_id: str, user_ref: str = "wallet-agent", justification: str = ""
-) -> dict:
-    """承認済みの DROPZERO 商品を購入する。
-
-    Args:
-        product_id: get_drop_status で得た id。
-        user_ref: 購入者識別子(デモ用の任意文字列)。
-        justification: 承認時に使った理由(意味的記憶に残すため、そのまま渡す)。
-
-    Returns:
-        status(confirmed / sold_out / error)を含む辞書。
-    """
+def _purchase(product_id: str, user_ref: str) -> dict:
+    """DROPZERO の購入APIを叩く(記憶への記録は呼び出し元が行う)。"""
     url = f"{_base_url()}/api/purchase"
     body = json.dumps({"productId": product_id, "userRef": user_ref}).encode()
     req = urllib.request.Request(url, data=body, headers={"content-type": "application/json"}, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
-            result = json.loads(r.read().decode())
+            return json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
         try:
             payload = json.loads(e.read().decode())
         except Exception:
             payload = {}
-        result = {"status": payload.get("status", "error"), "http_status": e.code, **payload}
+        return {"status": payload.get("status", "error"), "http_status": e.code, **payload}
     except Exception as e:
-        result = {"status": "error", "error": str(e)}
-
-    memory.record_decision(
-        product_id=product_id,
-        order_id=result.get("orderId"),
-        outcome=result.get("status", "error"),
-        justification=justification,
-    )
-    return result
+        return {"status": "error", "error": str(e)}
