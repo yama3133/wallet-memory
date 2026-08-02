@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.env
+.env.local
+*.tsbuildinfo
+.DS_Store
+agent/.venv/
+agent/__pycache__/
+agent/tools/__pycache__/
+agent/.approvals.json
