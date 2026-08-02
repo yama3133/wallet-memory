@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useI18n } from "@/lib/i18n-context";
 
 type Inventory = { id: string; name: string; dropName: string | null; stock: string | number };
 
 export default function DropStatus() {
+  const { t } = useI18n();
   const [inv, setInv] = useState<Inventory | null>(null);
 
   const load = useCallback(async () => {
@@ -30,19 +32,16 @@ export default function DropStatus() {
   return (
     <div className="rounded-2xl border border-zinc-300 dark:border-zinc-700 p-5 bg-white dark:bg-zinc-900">
       <div className="text-xs uppercase tracking-wide text-zinc-500 mb-1">
-        {inv?.dropName ?? "Limited drop"}
+        {inv?.dropName ?? t.dropFallback}
       </div>
       <div className="text-lg font-semibold mb-3">{inv?.name ?? "—"}</div>
       <div className="flex items-baseline gap-2">
         <span className="font-mono text-4xl font-bold tabular-nums">
           {stock !== null ? String(stock).padStart(3, "0") : "—"}
         </span>
-        <span className="text-sm text-zinc-500">in stock</span>
+        <span className="text-sm text-zinc-500">{t.inStock}</span>
       </div>
-      <p className="mt-3 text-xs text-zinc-500">
-        Purchases are made only by the agent, after a human approves each one — not from this
-        page.
-      </p>
+      <p className="mt-3 text-xs text-zinc-500">{t.purchaseNote}</p>
     </div>
   );
 }

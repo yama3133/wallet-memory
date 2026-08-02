@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Approval } from "@/lib/types";
+import { useI18n } from "@/lib/i18n-context";
 import ApprovalCard from "./ApprovalCard";
 
 export default function ApprovalQueue() {
+  const { t } = useI18n();
   const [approvals, setApprovals] = useState<Approval[] | null>(null);
 
   const load = useCallback(async () => {
@@ -27,13 +29,13 @@ export default function ApprovalQueue() {
   }, [load]);
 
   if (approvals === null) {
-    return <div className="text-sm text-zinc-500">Loading…</div>;
+    return <div className="text-sm text-zinc-500">{t.loading}</div>;
   }
 
   if (approvals.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-700 p-5 text-sm text-zinc-500">
-        No pending approvals. Ask the agent to check the drop and it will show up here.
+        {t.noApprovals}
       </div>
     );
   }

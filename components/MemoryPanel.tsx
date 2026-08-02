@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Decision } from "@/lib/types";
+import { useI18n } from "@/lib/i18n-context";
 
 const OUTCOME_STYLE: Record<string, string> = {
   confirmed: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200",
@@ -12,6 +13,7 @@ const OUTCOME_STYLE: Record<string, string> = {
 };
 
 export default function MemoryPanel() {
+  const { t } = useI18n();
   const [decisions, setDecisions] = useState<Decision[] | null>(null);
 
   const load = useCallback(async () => {
@@ -37,14 +39,14 @@ export default function MemoryPanel() {
     <div className="rounded-2xl border border-zinc-300 dark:border-zinc-700 p-5 bg-white dark:bg-zinc-900">
       <div className="flex items-center justify-between mb-3">
         <span className="text-xs uppercase tracking-wide text-zinc-500 font-semibold">
-          Agentic memory (CockroachDB)
+          {t.memoryHeading}
         </span>
-        <span className="text-[10px] text-zinc-400">decisions table</span>
+        <span className="text-[10px] text-zinc-400">{t.decisionsTableLabel}</span>
       </div>
 
-      {decisions === null && <div className="text-sm text-zinc-500">Loading…</div>}
+      {decisions === null && <div className="text-sm text-zinc-500">{t.loading}</div>}
       {decisions?.length === 0 && (
-        <div className="text-sm text-zinc-500">No decisions recorded yet.</div>
+        <div className="text-sm text-zinc-500">{t.noDecisions}</div>
       )}
 
       <ul className="space-y-2 max-h-96 overflow-y-auto">
@@ -56,11 +58,11 @@ export default function MemoryPanel() {
                   OUTCOME_STYLE[d.outcome] ?? "bg-zinc-100 text-zinc-700"
                 }`}
               >
-                {d.outcome}
+                {t.outcome[d.outcome] ?? d.outcome}
               </span>
               {d.has_embedding && (
-                <span className="text-[10px] text-zinc-400" title="Has a vector embedding, recallable">
-                  🔎 embedded
+                <span className="text-[10px] text-zinc-400" title={t.embeddedTooltip}>
+                  🔎 {t.embeddedTag}
                 </span>
               )}
               <span className="text-[10px] text-zinc-400 ml-auto">
