@@ -8,3 +8,5 @@ agent/.venv/
 agent/__pycache__/
 agent/tools/__pycache__/
 agent/.approvals.json
+agent/.bedrock_agentcore/
+.vercel

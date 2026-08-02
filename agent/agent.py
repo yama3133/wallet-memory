@@ -119,6 +119,29 @@ def build_agent() -> Agent:
     )
 
 
+# ----------------------------------------------------------------------
+# AgentCore Runtime entrypoint
+# ----------------------------------------------------------------------
+# AgentCore Runtimeにデプロイされた場合はHTTPリクエストでinvokeされる。
+# payloadには {"prompt": "..."} のようなJSONが来る想定(wallet-agent本家と同じ形)。
+try:
+    from bedrock_agentcore.runtime import BedrockAgentCoreApp
+
+    app = BedrockAgentCoreApp()
+
+    @app.entrypoint
+    def invoke(payload: dict) -> dict:
+        prompt = (payload or {}).get("prompt", "")
+        if not prompt:
+            return {"error": "missing 'prompt' in payload"}
+        agent = build_agent()
+        result = agent(prompt)
+        return {"response": str(result)}
+except Exception:
+    # ローカルCLI実行時はruntime SDKが無くてもOK
+    app = None
+
+
 def cli() -> None:
     args = sys.argv[1:]
     if args and args[0] in ("approve", "reject"):
@@ -164,4 +187,11 @@ def cli() -> None:
 
 
 if __name__ == "__main__":
-    cli()
+    # AgentCore Runtime用に `python agent.py serve` でHTTPサーバ起動
+    if len(sys.argv) > 1 and sys.argv[1] == "serve":
+        if app is None:
+            print("BedrockAgentCoreApp が import 出来ない。bedrock-agentcore パッケージを確認")
+            sys.exit(1)
+        app.run()
+    else:
+        cli()
