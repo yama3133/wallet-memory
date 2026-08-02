@@ -68,7 +68,7 @@ def request_approval(
     resource: str,
     amount_usd: str,
     justification: str,
-    ttl_seconds: int = 120,
+    ttl_seconds: int = 300,
 ) -> dict[str, Any]:
     approval_id = str(uuid.uuid4())
     now = time.time()
