@@ -43,7 +43,17 @@ async function main() {
       const statements = sql
         .split("\n\n")
         .map((s) => s.trim())
-        .filter((s) => s.length > 0 && !s.startsWith("--"));
+        .filter((s) => {
+          // コメント行(--)を除いた実コードが残るブロックだけを文として扱う。
+          // ブロック先頭がコメントで始まる場合(コメント直後に空行なしでCREATE文が続く等)でも
+          // 中身のコード自体は実行する。
+          const codeOnly = s
+            .split("\n")
+            .filter((line) => !line.trim().startsWith("--"))
+            .join("\n")
+            .trim();
+          return codeOnly.length > 0;
+        });
 
       for (const statement of statements) {
         try {
