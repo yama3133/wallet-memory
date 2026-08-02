@@ -29,7 +29,7 @@ sys.path.insert(0, str(HERE))
 
 load_dotenv(HERE / ".env")
 
-from tools import approvals, dropzero  # noqa: E402
+from tools import approvals, dropzero, memory  # noqa: E402
 
 LOG = logging.getLogger("wallet-memory")
 logging.basicConfig(level=logging.INFO, format="[%(name)s] %(message)s")
@@ -43,6 +43,21 @@ def check_drop_status() -> dict:
         id / name / dropName / stock を含む辞書。
     """
     return dropzero.get_drop_status()
+
+
+@tool
+def recall_similar_decisions(product_id: str, query: str) -> list[dict]:
+    """同じ商品について、過去に意味的に近い状況でどう判断したかをCockroachDBのVector Indexで想起する。
+
+    Args:
+        product_id: check_drop_status で得た id。
+        query: 今の状況を短く表した文(在庫数や依頼内容など)。
+
+    Returns:
+        outcome / justification / created_at / distance(小さいほど類似)を含むリスト。
+        過去の記憶が無ければ空リスト。
+    """
+    return memory.recall_similar_decisions(product_id, query)
 
 
 @tool
@@ -88,14 +103,18 @@ SYSTEM_PROMPT = """\
 
 フロー:
 1. check_drop_status で在庫状況を確認する
-2. 在庫があれば request_purchase_approval で人間承認を必ず取る
-3. APPROVED なら execute_purchase で購入を実行し、結果(confirmed/sold_out)を報告する
+2. recall_similar_decisions で、同じ商品について過去に似た状況でどう判断したか思い出す
+   (queryには「在庫◯点、依頼内容」のような今の状況を短く渡す)
+3. 在庫があれば request_purchase_approval で人間承認を必ず取る。過去の判断と結果が
+   参考になる場合は justification に一言反映する(例: 「前回も同程度の在庫で購入し確定した」)
+4. APPROVED なら execute_purchase で購入を実行し、結果(confirmed/sold_out)を報告する
    (execute_purchase には request_purchase_approval で使ったのと同じ justification を渡す)
 
 ルール:
 - 承認結果が APPROVED でないなら購入しない。理由を日本語で説明する
 - 1回の依頼につき承認は最大1回
 - 在庫数や商品名は検索ツールの結果だけを根拠にする。捏造しない
+- recall_similar_decisions が空リストでも構わず先に進む(初回は記憶がなくて当然)
 - 応答はすべて日本語、簡潔に
 """
 
@@ -108,7 +127,12 @@ def build_agent() -> Agent:
     return Agent(
         model=model,
         system_prompt=SYSTEM_PROMPT,
-        tools=[check_drop_status, request_purchase_approval, execute_purchase],
+        tools=[
+            check_drop_status,
+            recall_similar_decisions,
+            request_purchase_approval,
+            execute_purchase,
+        ],
     )
 
 
